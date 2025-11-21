@@ -187,3 +187,54 @@ export const cancelBooking = async (
     });
   }
 };
+
+export const deleteBooking = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+
+    const booking = await Booking.findById(id);
+
+    if (!booking) {
+      res.status(404).json({
+        success: false,
+        error: "Booking not found",
+      });
+      return;
+    }
+    const checkInDate = new Date(booking.bookingDetails.checkIn);
+    const today = new Date();
+    const daysUntilCheckIn = Math.ceil(
+      (checkInDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+    );
+
+    if (booking.status === "confirmed" && daysUntilCheckIn <= 2) {
+      res.status(400).json({
+        success: false,
+        error:
+          "Cannot delete confirmed booking within 2 days of check-in. Please cancel instead.",
+      });
+      return;
+    }
+
+    await Booking.findByIdAndDelete(id);
+
+    res.status(200).json({
+      success: true,
+      message: "Booking deleted successfully",
+      data: {
+        id: booking._id,
+        guestName: `${booking.user.firstName} ${booking.user.lastName}`,
+        status: booking.status,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: "Failed to delete booking",
+      details: error instanceof Error ? error.message : "Unknown error",
+    });
+  }
+};
